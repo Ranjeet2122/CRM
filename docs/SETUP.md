@@ -2,6 +2,11 @@
 
 About cost: Amplify, DynamoDB, S3, Cognito and Lambda have free allowances, but AWS is not free without limits. Call recordings take the most space. Do step 1 first so you hear about charges early.
 
+## Before you start: two AWS choices
+
+- **Account plan.** AWS's free account plan can't charge you, but it ends after six months or when the credits run out. The account then closes, and its data is deleted after 90 more days unless you upgrade. Use it to test. Upgrade to the paid plan before the team relies on the CRM.
+- **Amplify version.** AWS relaunched Amplify on 30 November 2026 with a different, PostgreSQL backend. This CRM uses an Amplify Gen 2 backend, which **Amplify Hosting** (the earlier product) deploys by itself. The new Amplify can host the website but doesn't deploy this backend. Follow the [Amplify Hosting guide](https://docs.aws.amazon.com/amplify/hosting/userguide/getting-started.html) if the console offers both.
+
 ## 1. Set a spending alert
 
 In the AWS console, open **Billing and Cost Management → Budgets → Create budget**, choose the monthly cost template and enter an amount and your email.
@@ -9,7 +14,7 @@ In the AWS console, open **Billing and Cost Management → Budgets → Create bu
 ## 2. Create the Amplify app
 
 1. Choose the region **Asia Pacific (Mumbai)** at the top right of the AWS console.
-2. Open **AWS Amplify → Create new app → GitHub**.
+2. Open **AWS Amplify** and create a new **Amplify Hosting** app from **GitHub**.
 3. Sign in to GitHub as the account that owns this repository, and allow access to it.
 4. Pick the repository and the `main` branch.
 5. Amplify finds `amplify.yml` by itself. If it asks for a service role, let it create one.
