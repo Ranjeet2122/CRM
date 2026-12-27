@@ -1,0 +1,52 @@
+{
+  "name": "sales-crm-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "config": "node scripts/sync-config.mjs",
+    "prestart": "npm run config",
+    "start": "react-native start",
+    "android": "npm run config && react-native run-android",
+    "typecheck": "npm run config && tsc --noEmit",
+    "bundle": "npm run config && react-native bundle --platform android --dev false --entry-file index.js --bundle-output /tmp/index.android.bundle"
+  },
+  "dependencies": {
+    "@aws-amplify/react-native": "^1.4.0",
+    "@react-native-async-storage/async-storage": "^2.2.1",
+    "@react-native-community/netinfo": "^12.1.5",
+    "@react-navigation/bottom-tabs": "^7.24.0",
+    "@react-navigation/native": "^7.5.5",
+    "@react-navigation/native-stack": "^7.22.0",
+    "@reduxjs/toolkit": "^2.17.0",
+    "aws-amplify": "^6.22.3",
+    "react": "19.3.0",
+    "react-native": "0.89.1",
+    "react-native-get-random-values": "^2.1.0",
+    "react-native-safe-area-context": "^5.11.1",
+    "react-native-screens": "^4.31.0",
+    "react-redux": "^9.3.3"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/preset-env": "^7.25.3",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "21.1.2",
+    "@react-native-community/cli-platform-android": "21.1.2",
+    "@react-native/babel-preset": "0.89.1",
+    "@react-native/metro-config": "0.89.1",
+    "@react-native/typescript-config": "0.89.1",
+    "@types/react": "^19.2.0",
+    "typescript": "~5.9.0"
+  },
+  "engines": {
+    "node": ">= 22.11.0"
+  },
+  "codegenConfig": {
+    "name": "TrackerSpec",
+    "type": "modules",
+    "jsSrcsDir": "src/native",
+    "android": {
+      "javaPackageName": "com.salescrm.specs"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "es2022", "module": "es2022", "moduleResolution": "bundler", "lib": ["es2022"],
+    "strict": true, "skipLibCheck": true, "noEmit": true, "types": ["node"], "resolveJsonModule": true,
+    "paths": { "$amplify/*": ["../.amplify/generated/*"] }
+  },
+  "include": ["**/*.ts", "../shared/**/*.ts"],
+  "exclude": ["../shared/**/*.test.ts"]
+}
