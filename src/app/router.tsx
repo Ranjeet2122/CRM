@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { createHashRouter, Navigate } from 'react-router';
 import { Layout } from '../components/Layout';
-import { Spinner } from '../components/ui';
+import { Skeleton } from '../components/ui';
 import { CallsPage } from '../features/calls/CallsPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { FollowUpsPage } from '../features/followups/FollowUpsPage';
@@ -29,7 +29,7 @@ export const router = createHashRouter([{
     { path: 'pipeline', element: <PipelinePage /> },
     { path: 'calls', element: <CallsPage /> },
     { path: 'follow-ups', element: <FollowUpsPage /> },
-    { path: 'map', element: <ManagersOnly><Suspense fallback={<Spinner label="Loading map" />}><MapPage /></Suspense></ManagersOnly> },
+    { path: 'map', element: <ManagersOnly><Suspense fallback={<Skeleton className="h-[70dvh] w-full rounded-2xl" />}><MapPage /></Suspense></ManagersOnly> },
     { path: 'team', element: <ManagersOnly><TeamPage /></ManagersOnly> },
     { path: '*', element: <Navigate to="/" replace /> },
   ],

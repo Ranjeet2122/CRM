@@ -4,16 +4,17 @@
  */
 import { LOCATION_INTERVAL_MINUTES, LOCATION_RETENTION_DAYS, MAX_AUDIO_BYTES } from './config';
 import { isValidPhone, phoneKey } from './phone';
+import { withCallCache } from './cachedRepo';
 import type { Repo } from './repo';
-import { DAY_MS, dayEnd, dayOf, daysBetween, dayStart } from './time';
+import { addDays, DAY_MS, dayEnd, dayOf, daysBetween, dayStart } from './time';
 import {
-  CALL_STATUSES, DISPOSITION_LABEL, DISPOSITIONS, ROLES, STAGE_LABEL, STAGES,
-  type Activity, type Call, type DeviceRequest, type Employee, type Lead, type LeadInput, type OpName, type Ops,
+  CALL_STATUSES, DISPOSITION_LABEL, DISPOSITIONS, ROLES, STAGE_LABEL, STAGES, WRITE_OPS,
+  type Activity, type Call, type DeviceRequest, type Employee, type ImportJob, type ImportResult, type Lead, type LeadInput, type OpName, type Ops,
 } from './types';
 
 /** An error whose message is safe to show to the user. */
 export class CrmError extends Error {
-  constructor(message: string, readonly code: 'FORBIDDEN' | 'NOT_FOUND' | 'INVALID' | 'UNAUTHENTICATED' = 'INVALID') {
+  constructor(message: string, readonly code: 'FORBIDDEN' | 'NOT_FOUND' | 'INVALID' | 'UNAUTHENTICATED' | 'RATE_LIMITED' | 'BUSY' = 'INVALID') {
     super(message);
     this.name = 'CrmError';
   }
@@ -35,6 +36,8 @@ export interface Ports {
     getUrl(key: string): Promise<string>;
     exists(key: string): Promise<boolean>;
   };
+  /** Hands an import to the background queue. Without a queue it runs straight away. */
+  enqueue?(jobId: string): Promise<void>;
 }
 
 export interface Caller {
@@ -49,6 +52,17 @@ const AUDIO_TYPES: Record<string, string> = {
 };
 const MAX_RANGE_DAYS = 7;
 const MAX_IMPORT = 200;
+const LEADS_PAGE = 500;
+const CALLS_PAGE = 500;
+
+/** Requests allowed per person per minute. Anything not listed gets the default. */
+const PER_MINUTE: Partial<Record<OpName, number>> = { createEmployee: 10, audioUrl: 60, queueImport: 60, importLeads: 60, registerDevice: 10 };
+const DEFAULT_PER_MINUTE = 300;
+const DEVICE_PER_MINUTE = 120;
+const RETRY_KEY_HOURS = 24;
+/** Longer than a request can run, so a claim this old belongs to one that died. */
+const CLAIM_MS = 60_000;
+const JOB_DAYS = 7;
 
 const text = (v: unknown, max = 200): string | null => {
   if (v == null) return null;
@@ -84,7 +98,8 @@ async function inBatches<T>(items: T[], size: number, fn: (t: T) => Promise<unkn
 type Handlers = { [K in OpName]: (me: Employee, input: Ops[K]['in']) => Promise<Ops[K]['out']> };
 
 export function createService(p: Ports) {
-  const { repo } = p;
+  const repo = withCallCache(p.repo, () => dayOf(p.now()), () => p.now().getTime());
+  const inSeconds = (s: number) => Math.floor(p.now().getTime() / 1000) + s;
   const iso = () => p.now().toISOString();
   const seesAll = (me: Employee) => me.role !== 'EXECUTIVE';
   const requireLead = (me: Employee) => {
@@ -93,6 +108,34 @@ export function createService(p: Ports) {
   const requireAdmin = (me: Employee) => {
     if (me.role !== 'ADMIN') throw new CrmError('Only admins can do this', 'FORBIDDEN');
   };
+
+  /** Counts requests in one-minute windows, shared by every copy of the server. */
+  async function limit(who: string, bucket: string, max: number) {
+    const minute = Math.floor(p.now().getTime() / 60_000);
+    if (await repo.increment(`rate:${who}:${bucket}:${minute}`, inSeconds(180)) > max) {
+      throw new CrmError('Too many requests. Wait a minute and try again.', 'RATE_LIMITED');
+    }
+  }
+
+  /** The first request with a key does the work. A repeat gets the same answer back. */
+  async function once<T>(id: string, op: string, work: () => Promise<T>): Promise<T> {
+    const claim = { id, body: JSON.stringify({ op, startedAt: p.now().getTime() }), expiresAt: inSeconds(RETRY_KEY_HOURS * 3600) };
+    if (!(await repo.create('System', claim))) {
+      const saved = JSON.parse((await repo.get('System', id))?.body ?? '{}') as { op?: string; startedAt?: number; done?: boolean; out?: T };
+      if (saved.op && saved.op !== op) throw new CrmError('That request key was already used');
+      if (saved.done) return saved.out as T;
+      if (saved.startedAt && p.now().getTime() - saved.startedAt < CLAIM_MS) throw new CrmError('Still saving. Try again in a moment.', 'BUSY');
+      await repo.put('System', claim);
+    }
+    try {
+      const out = await work();
+      await repo.put('System', { ...claim, body: JSON.stringify({ op, done: true, out }) });
+      return out;
+    } catch (e) {
+      await repo.remove('System', id);
+      throw e;
+    }
+  }
 
   async function profile(caller: Caller): Promise<Employee> {
     let me = await repo.get('Employee', caller.id);
@@ -140,6 +183,72 @@ export function createService(p: Ports) {
     };
   }
 
+  interface ImportInput { rows: LeadInput[]; ownerIds: string[] }
+  async function checkImport(me: Employee, { rows, ownerIds }: ImportInput) {
+    requireLead(me);
+    if (!Array.isArray(rows) || rows.length > MAX_IMPORT) throw new CrmError(`Import up to ${MAX_IMPORT} leads at a time`);
+    if (!ownerIds?.length) throw new CrmError('Choose who should get these leads');
+    await activeEmployees(ownerIds);
+  }
+  async function activeEmployees(ids: string[]) {
+    const found = new Map((await repo.getMany('Employee', ids.map(String))).map((e) => [e.id, e]));
+    return ids.map((id) => {
+      const e = found.get(id);
+      if (!e?.active) throw new CrmError('Choose an active team member');
+      return e;
+    });
+  }
+
+  async function importRows(me: Employee, { rows, ownerIds }: ImportInput, idOf: (row: number) => string): Promise<ImportResult> {
+    const owners = await activeEmployees(ownerIds);
+    const result = { created: 0, duplicates: 0, invalid: 0 };
+    const seen = new Set<string>();
+    const valid: (ReturnType<typeof leadFields> & { row: number })[] = [];
+    rows.forEach((r, row) => {
+      try {
+        const f = leadFields(r);
+        if (seen.has(f.phoneKey)) result.duplicates++;
+        else { seen.add(f.phoneKey); valid.push({ ...f, row }); }
+      } catch { result.invalid++; }
+    });
+    let turn = 0;
+    const history: Activity[] = [];
+    await inBatches(valid, 20, async ({ row, ...f }) => {
+      const id = idOf(row);
+      const known = await repo.query('leadsByPhone', f.phoneKey);
+      // A lead with this very id was added by an earlier try of the same job, so it counts as ours.
+      if (known.some((l) => l.id !== id)) { result.duplicates++; return; }
+      const owner = owners[turn++ % owners.length]!;
+      await repo.create('Lead', { ...f, id, stage: 'NEW', ownerId: owner.id, createdAt: iso(), updatedAt: iso() });
+      history.push({ id: `import-${id}`, leadId: id, actorId: me.id, actorName: me.name, type: 'CREATED', text: `Imported and assigned to ${owner.name}`, at: iso() });
+      result.created++;
+    });
+    await repo.putMany('Activity', history);
+    return result;
+  }
+
+  interface StoredJob { by: string; status: ImportJob['status']; input?: ImportInput; result?: ImportResult }
+  const readJob = async (id: string) => {
+    const row = await repo.get('System', `job:${String(id)}`);
+    return row?.body ? JSON.parse(row.body) as StoredJob : null;
+  };
+  /** Runs a queued import. Safe to run twice: rows already added are recognised by their id. */
+  async function runJob(id: string): Promise<void> {
+    const job = await readJob(id);
+    if (!job?.input || job.status !== 'WAITING') return;
+    const finish = (status: StoredJob['status'], result?: ImportResult) => repo.put('System', {
+      id: `job:${id}`, body: JSON.stringify({ by: job.by, status, result }), expiresAt: inSeconds(JOB_DAYS * 86_400),
+    });
+    const me = await repo.get('Employee', job.by);
+    if (!me?.active) return finish('FAILED');
+    try {
+      await finish('DONE', await importRows(me, job.input, (row) => `${id}-${row}`));
+    } catch (e) {
+      if (!(e instanceof CrmError)) throw e; // the queue tries again
+      await finish('FAILED');
+    }
+  }
+
   const handlers: Handlers = {
     me: async (me) => me,
 
@@ -185,8 +294,9 @@ export function createService(p: Ports) {
     },
 
     async listLeads(me, input) {
-      if (!seesAll(me)) return { items: await repo.query('leadsByOwner', me.id), cursor: null };
-      return repo.scan('Lead', input?.cursor, 1000);
+      const cursor = text(input?.cursor, 500);
+      if (!seesAll(me)) return repo.queryPage('leadsByOwner', me.id, { cursor, limit: LEADS_PAGE, newestFirst: true });
+      return repo.scan('Lead', cursor, LEADS_PAGE);
     },
 
     async getLead(me, { id }) {
@@ -232,31 +342,24 @@ export function createService(p: Ports) {
       return repo.update('Lead', old.id, patch);
     },
 
-    async importLeads(me, { rows, ownerIds }) {
-      requireLead(me);
-      if (!Array.isArray(rows) || rows.length > MAX_IMPORT) throw new CrmError(`Import up to ${MAX_IMPORT} leads at a time`);
-      if (!ownerIds?.length) throw new CrmError('Choose who should get these leads');
-      const owners = await Promise.all(ownerIds.map(activeEmployee));
-      const result = { created: 0, duplicates: 0, invalid: 0 };
-      const seen = new Set<string>();
-      const valid: ReturnType<typeof leadFields>[] = [];
-      for (const row of rows) {
-        try {
-          const f = leadFields(row);
-          if (seen.has(f.phoneKey)) result.duplicates++;
-          else { seen.add(f.phoneKey); valid.push(f); }
-        } catch { result.invalid++; }
-      }
-      let turn = 0;
-      await inBatches(valid, 20, async (f) => {
-        if ((await repo.query('leadsByPhone', f.phoneKey)).length) { result.duplicates++; return; }
-        const owner = owners[turn++ % owners.length]!;
-        const id = p.newId();
-        await repo.put('Lead', { ...f, id, stage: 'NEW', ownerId: owner.id, createdAt: iso(), updatedAt: iso() });
-        await log(me, id, 'CREATED', `Imported and assigned to ${owner.name}`);
-        result.created++;
-      });
-      return result;
+    async importLeads(me, input) {
+      await checkImport(me, input);
+      return importRows(me, input, () => p.newId());
+    },
+
+    async queueImport(me, input) {
+      await checkImport(me, input);
+      const id = p.newId();
+      await repo.put('System', { id: `job:${id}`, body: JSON.stringify({ by: me.id, status: 'WAITING', input }), expiresAt: inSeconds(JOB_DAYS * 86_400) });
+      if (p.enqueue) await p.enqueue(id);
+      else await runJob(id);
+      return { id, status: 'WAITING' };
+    },
+
+    async importStatus(me, { id }) {
+      const job = await readJob(id);
+      if (job?.by !== me.id) throw new CrmError('Import not found', 'NOT_FOUND');
+      return { id, status: job.status, result: job.result };
     },
 
     async deleteLead(me, { id }) {
@@ -302,6 +405,31 @@ export function createService(p: Ports) {
       return rows.reverse();
     },
 
+    async listCallsPage(me, input) {
+      const from = validDay(input.from);
+      const to = validDay(input.to);
+      const days = to < from ? 0 : (Date.parse(to) - Date.parse(from)) / DAY_MS + 1;
+      if (days < 1 || days > MAX_RANGE_DAYS) throw new CrmError(`Ask for up to ${MAX_RANGE_DAYS} days at a time`);
+      const cursor = text(input.cursor, 500);
+      if (!seesAll(me)) {
+        return repo.queryPage('callsByOwner', me.id, { between: [dayStart(from), dayEnd(to)], cursor, limit: CALLS_PAGE, newestFirst: true });
+      }
+      // Managers read day by day, so the cursor also says which day we are on.
+      let day = cursor ? validDay(cursor.slice(0, 10)) : to;
+      let inner = cursor ? cursor.slice(11) || null : null;
+      if (day < from || day > to) throw new CrmError('That page does not exist');
+      const items: Call[] = [];
+      for (;;) {
+        const page = await repo.queryPage('callsByDay', day, { cursor: inner, limit: CALLS_PAGE - items.length, newestFirst: true });
+        items.push(...page.items);
+        if (page.cursor) return { items, cursor: `${day}|${page.cursor}` };
+        day = addDays(day, -1);
+        inner = null;
+        if (day < from) return { items, cursor: null };
+        if (items.length >= CALLS_PAGE) return { items, cursor: `${day}|` };
+      }
+    },
+
     async audioUrl(me, { callId, kind }) {
       const call = await visibleCall(me, callId);
       const key = kind === 'voiceNote' ? call.voiceNoteKey : call.recordingKey;
@@ -336,9 +464,14 @@ export function createService(p: Ports) {
     },
   };
 
-  async function run<K extends OpName>(op: K, input: Ops[K]['in'], caller: Caller): Promise<Ops[K]['out']> {
+  async function run<K extends OpName>(op: K, input: Ops[K]['in'], caller: Caller, retryKey?: string | null): Promise<Ops[K]['out']> {
     if (!Object.hasOwn(handlers, op)) throw new CrmError('Unknown operation');
-    return handlers[op](await profile(caller), (input ?? {}) as Ops[K]['in']);
+    await limit(caller.id, op in PER_MINUTE ? op : 'all', PER_MINUTE[op] ?? DEFAULT_PER_MINUTE);
+    const me = await profile(caller);
+    const work = () => handlers[op](me, (input ?? {}) as Ops[K]['in']);
+    if (!retryKey || !WRITE_OPS.has(op)) return work();
+    if (!/^[\w-]{8,64}$/.test(retryKey)) throw new CrmError('That request key is not valid');
+    return once(`once:${caller.id}:${retryKey}`, op, work);
   }
 
   /** Requests from the background service on an executive's phone. */
@@ -346,6 +479,7 @@ export function createService(p: Ports) {
     const dev = token ? await repo.get('Device', await p.hash(token)) : null;
     const me = dev && !dev.revoked ? await repo.get('Employee', dev.employeeId) : null;
     if (!me?.active) throw new CrmError('This phone is signed out', 'UNAUTHENTICATED');
+    await limit(me.id, 'phone', DEVICE_PER_MINUTE);
 
     const ownCall = async (id: string) => {
       const call = await repo.get('Call', String(id));
@@ -368,40 +502,47 @@ export function createService(p: Ports) {
       }
       case 'sync': {
         const now = p.now().getTime();
-        const results: { startedAt: number; phoneKey: string; callId: string | null; hasRecording: boolean }[] = [];
-        await inBatches((req.calls ?? []).slice(0, 200), 10, async (c) => {
-          const at = Number(c.startedAt);
-          const key = phoneKey(String(c.phoneKey));
-          const lead = (await repo.query('leadsByPhone', key)).find((l) => l.ownerId === me.id);
-          const ok = lead && Number.isFinite(at) && at > 0 && at < now + 10 * 60_000 && CALL_STATUSES.includes(c.status);
-          if (!ok) { results.push({ startedAt: at, phoneKey: key, callId: null, hasRecording: false }); return; }
-          const startedAt = new Date(at).toISOString();
-          const id = `${me.id}_${at}_${key}`; // the same call sent twice is stored once
+        const sent = (req.calls ?? []).slice(0, 200).map((c) => ({ ...c, at: Number(c.startedAt), key: phoneKey(String(c.phoneKey)) }));
+        // One read for the leads and one for the calls we may already have, however many calls arrive.
+        const mine = new Map((sent.length ? await repo.query('leadsByOwner', me.id) : []).map((l) => [l.phoneKey, l]));
+        const callId = (c: (typeof sent)[number]) => `${me.id}_${c.at}_${c.key}`; // the same call sent twice is stored once
+        const good = sent.filter((c) => mine.has(c.key) && Number.isFinite(c.at) && c.at > 0 && c.at < now + 10 * 60_000 && CALL_STATUSES.includes(c.status));
+        const stored = new Map((good.length ? await repo.getMany('Call', good.map(callId)) : []).map((c) => [c.id, c]));
+        const contacted = new Map<string, { lead: Lead; last: string; spoke: boolean }>();
+        const fresh = good.filter((c, i) => !stored.has(callId(c)) && good.findIndex((o) => callId(o) === callId(c)) === i);
+        await inBatches(fresh, 20, async (c) => {
+          const lead = mine.get(c.key)!;
+          const startedAt = new Date(c.at).toISOString();
           const connected = c.status === 'CONNECTED';
           const isNew = await repo.create('Call', {
-            id, leadId: lead.id, leadName: lead.name, phone: lead.phone, ownerId: me.id,
+            id: callId(c), leadId: lead.id, leadName: lead.name, phone: lead.phone, ownerId: me.id,
             direction: c.direction === 'INCOMING' ? 'INCOMING' : 'OUTGOING', status: c.status, startedAt,
-            day: dayOf(at), durationSec: connected ? Math.max(0, Math.round(Number(c.durationSec) || 0)) : 0,
+            day: dayOf(c.at), durationSec: connected ? Math.max(0, Math.round(Number(c.durationSec) || 0)) : 0,
           });
-          if (isNew && (!lead.lastContactedAt || lead.lastContactedAt < startedAt)) {
-            await repo.update('Lead', lead.id, {
-              lastContactedAt: startedAt, updatedAt: iso(),
-              stage: connected && lead.stage === 'NEW' ? 'CONTACTED' : undefined,
-            });
-          }
-          const stored = isNew ? null : await repo.get('Call', id);
-          results.push({ startedAt: at, phoneKey: key, callId: id, hasRecording: !!stored?.recordingKey });
+          if (!isNew) return;
+          const seen = contacted.get(lead.id) ?? { lead, last: '', spoke: false };
+          contacted.set(lead.id, { lead, last: seen.last > startedAt ? seen.last : startedAt, spoke: seen.spoke || connected });
         });
+        await inBatches([...contacted.values()], 20, async ({ lead, last, spoke }) => {
+          const stage = spoke && lead.stage === 'NEW' ? 'CONTACTED' as const : undefined;
+          const newest = !lead.lastContactedAt || lead.lastContactedAt < last;
+          if (newest || stage) await repo.update('Lead', lead.id, { lastContactedAt: newest ? last : undefined, updatedAt: iso(), stage });
+        });
+        const accepted = new Set(good);
+        const results = sent.map((c) => ({
+          startedAt: c.at, phoneKey: c.key, callId: accepted.has(c) ? callId(c) : null, hasRecording: !!stored.get(callId(c))?.recordingKey,
+        }));
 
         // Location counts only between "Start day" and "End day".
         const from = me.dutyStartedAt ? Date.parse(me.dutyStartedAt) : Infinity;
         const to = me.onDuty ? now + 60_000 : me.dutyEndedAt ? Date.parse(me.dutyEndedAt) : -Infinity;
         const points = (req.locations ?? []).slice(0, 500).filter((l) =>
           l.at >= from && l.at <= to && Math.abs(l.lat) <= 90 && Math.abs(l.lng) <= 180);
-        await inBatches(points, 20, (l) => repo.put('LocationPoint', {
+        const unique = [...new Map(points.map((l) => [l.at, l])).values()];
+        if (unique.length) await repo.putMany('LocationPoint', unique.map((l) => ({
           id: `${me.id}_${l.at}`, employeeId: me.id, at: new Date(l.at).toISOString(), lat: l.lat, lng: l.lng,
           accuracy: l.accuracy ?? null, expiresAt: Math.floor(l.at / 1000) + LOCATION_RETENTION_DAYS * 86_400,
-        }));
+        })));
         const last = points.reduce<(typeof points)[number] | null>((a, b) => (!a || b.at > a.at ? b : a), null);
         const newer = last && (!me.lastLocationAt || Date.parse(me.lastLocationAt) < last.at);
         await repo.update('Employee', me.id, {
@@ -430,6 +571,6 @@ export function createService(p: Ports) {
     }
   }
 
-  return { run, device };
+  return { run, device, runJob };
 }
 export type Service = ReturnType<typeof createService>;

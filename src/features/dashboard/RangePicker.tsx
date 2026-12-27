@@ -12,10 +12,10 @@ export function presetRange(p: Preset): Range {
 
 export function RangePicker({ value, onChange }: { value: Preset; onChange: (p: Preset) => void }) {
   return (
-    <div role="group" aria-label="Date range" className="flex rounded-lg border border-line bg-white p-1">
+    <div role="group" aria-label="Date range" className="flex rounded-xl bg-white p-1 shadow-card">
       {(Object.keys(LABEL) as Preset[]).map((p) => (
         <button key={p} aria-pressed={p === value} onClick={() => onChange(p)}
-          className={`min-h-8 rounded-md px-3 text-sm font-semibold ${p === value ? 'bg-night text-white' : 'text-muted hover:text-ink'}`}>{LABEL[p]}</button>
+          className={`min-h-9 rounded-lg px-3 transition-colors text-sm font-semibold ${p === value ? 'bg-night text-white' : 'text-muted hover:text-ink'}`}>{LABEL[p]}</button>
       ))}
     </div>
   );

@@ -1,43 +1,92 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/figtree';
+@import '@fontsource-variable/baloo-2';
 
 @theme {
   --font-sans: 'Figtree Variable', system-ui, sans-serif;
-  --color-ink: #1c1a33;
-  --color-muted: #66647c;
-  --color-line: #e4e3ec;
-  --color-paper: #f6f6fa;
-  --color-night: #1f1b4d;
+  --font-display: 'Baloo 2 Variable', 'Figtree Variable', system-ui, sans-serif;
+  --color-ink: #1b1740;
+  --color-muted: #625e7f;
+  --color-line: #e5e2f3;
+  --color-paper: #f2f0fb;
+  --color-night: #17133f;
+  --color-dusk: #2a2370;
   --color-brand: #4f46e5;
-  --color-brand-dark: #3f37c4;
-  --color-brand-soft: #eeedfd;
+  --color-brand-dark: #3a31bd;
+  --color-brand-soft: #ebe9ff;
   --color-sun: #ffc933;
+  --color-sun-dark: #d99a00;
   --color-good: #006c10;
-  --color-good-soft: #e4f5e7;
+  --color-good-soft: #ddf5e2;
   --color-warn: #8a5200;
-  --color-warn-soft: #fff2d6;
+  --color-warn-soft: #fff0cc;
   --color-bad: #b42324;
-  --color-bad-soft: #fdeaea;
+  --color-bad-soft: #fde6e6;
   --color-series-connected: #4f46e5;
   --color-series-other: #f2a600;
+  --shadow-card: 0 1px 2px rgb(27 23 64 / 0.06), 0 14px 34px -18px rgb(27 23 64 / 0.28);
+  --shadow-lift: 0 2px 4px rgb(27 23 64 / 0.08), 0 26px 44px -20px rgb(27 23 64 / 0.42);
 }
 
 @layer base {
-  html { color-scheme: light; }
+  html { color-scheme: light; scrollbar-gutter: stable; }
+  html:has(.login) { scrollbar-gutter: auto; }
   body { @apply bg-paper font-sans text-ink antialiased; }
+  h1, h2 { @apply font-display; }
   button:not(:disabled), select { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
 }
 
 @layer components {
-  .card { @apply rounded-xl border border-line bg-white; }
-  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3.5 text-sm font-semibold whitespace-nowrap transition-colors hover:bg-paper disabled:opacity-50; }
-  .btn-primary { @apply border-brand bg-brand text-white hover:bg-brand-dark; }
-  .input { @apply min-h-10 w-full rounded-lg border border-line bg-white px-3 text-sm; }
+  .card { @apply rounded-2xl bg-white shadow-card; }
+  .night { background: radial-gradient(120% 140% at 85% -10%, #3b31a0 0%, var(--color-dusk) 32%, var(--color-night) 72%); @apply text-white; }
+  .night :focus-visible { outline-color: var(--color-sun); }
+
+  /* Buttons have a real edge and press down. */
+  .btn {
+    --edge: #cfcae8;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-white px-3.5 text-sm font-semibold whitespace-nowrap;
+    box-shadow: inset 0 0 0 1px var(--color-line), 0 3px 0 var(--edge);
+    transition: transform 0.12s, box-shadow 0.12s, background-color 0.15s;
+  }
+  .btn:hover:not(:disabled) { @apply bg-brand-soft; }
+  .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 1px var(--color-line), 0 0 0 var(--edge); }
+  .btn:disabled { opacity: 0.5; }
+  .btn-primary { --edge: #2b2494; @apply bg-brand text-white; box-shadow: 0 3px 0 var(--edge); }
+  .btn-primary:hover:not(:disabled) { @apply bg-brand-dark; }
+  .btn-primary:active:not(:disabled) { box-shadow: 0 0 0 var(--edge); }
+  .btn-sun { --edge: var(--color-sun-dark); @apply bg-sun text-night; box-shadow: 0 3px 0 var(--edge); }
+  .btn-sun:hover:not(:disabled) { background: #ffd65f; }
+  .btn-sun:active:not(:disabled) { box-shadow: 0 0 0 var(--edge); }
+  .btn-bad { --edge: #7c1516; @apply bg-bad text-white; box-shadow: 0 3px 0 var(--edge); }
+  .btn-bad:hover:not(:disabled) { background: #9b1c1d; }
+
+  .input { @apply min-h-10 w-full rounded-xl border border-line bg-white px-3 text-sm; }
+  .input:hover { border-color: #c4bee6; }
   textarea.input { @apply py-2; }
-  .th { @apply px-4 py-2.5 text-left text-xs font-semibold whitespace-nowrap text-muted; }
-  .td { @apply px-4 py-3 align-middle text-sm; }
+  .th { @apply px-3 first:pl-4 last:pr-4 py-3 text-left text-xs font-semibold whitespace-nowrap text-muted; }
+  .td { @apply px-3 first:pl-4 last:pr-4 py-3 align-middle text-sm; }
+
+  .skeleton { @apply rounded-lg; background: linear-gradient(90deg, #e9e6f7 25%, #f6f4fd 45%, #e9e6f7 65%) 0 0 / 300% 100%; animation: shimmer 1.4s linear infinite; }
+  .tilt { transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.25s ease-out, box-shadow 0.25s; transform-style: preserve-3d; }
+  .tilt:hover { box-shadow: var(--shadow-lift); transition-duration: 0.08s, 0.25s; }
+  .tilt > * { transform: translateZ(26px); }
 }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+dialog[open] { animation: rise 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(0.97); } }
+
+/* Moving between pages: the old one steps back, the new one comes up. The menu stays still. */
+main { view-transition-name: page; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+::view-transition-old(page) { animation: page-out 0.12s ease-in both; }
+::view-transition-new(page) { animation: page-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) 0.06s both; }
+@keyframes page-out { to { opacity: 0; transform: scale(0.985); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(16px); } }
 
 .leaflet-container { font: inherit; z-index: 0; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *, ::view-transition-old(page), ::view-transition-new(page) { transition: none !important; animation: none !important; }
+  .tilt { transform: none; }
+}

@@ -1,12 +1,24 @@
 import { useState } from 'react';
 import { csvToLeads } from '../../../shared/csv';
-import type { ImportResult, LeadInput } from '../../../shared/types';
+import type { ImportJob, ImportResult, LeadInput } from '../../../shared/types';
 import { call } from '../../api/client';
 import { useAction, useAppDispatch, useAppSelector } from '../../app/hooks';
 import { Dialog, Field } from '../../components/ui';
 import { fetchLeads } from './leadsSlice';
 
 const BATCH = 200;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The server does the work in the background. This only asks now and then whether it is finished. */
+async function finished(job: ImportJob): Promise<ImportResult> {
+  for (let tries = 0; tries < 90; tries++) {
+    if (job.status === 'DONE') return job.result!;
+    if (job.status === 'FAILED') throw new Error('Some leads could not be imported. Import the file again: leads already added are skipped.');
+    await wait(Math.min(400 + tries * 200, 2000));
+    job = await call('importStatus', { id: job.id });
+  }
+  throw new Error('The import is still running. Check the Leads page in a few minutes.');
+}
 
 export function ImportDialog({ onClose }: { onClose: () => void }) {
   const dispatch = useAppDispatch();
@@ -24,7 +36,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       for (let i = 0; i < rows.length; i += BATCH) {
         // Rotate who goes first, so small batches still share leads evenly.
         const shift = i / BATCH % ids.length;
-        const r = await call('importLeads', { rows: rows.slice(i, i + BATCH), ownerIds: [...ids.slice(shift), ...ids.slice(0, shift)] });
+        const r = await finished(await call('queueImport', { rows: rows.slice(i, i + BATCH), ownerIds: [...ids.slice(shift), ...ids.slice(0, shift)] }));
         total.created += r.created; total.duplicates += r.duplicates; total.invalid += r.invalid;
         setDone(Math.min(i + BATCH, rows.length));
       }

@@ -18,6 +18,7 @@ In the AWS console, open **Billing and Cost Management → Budgets → Create bu
 3. Sign in to GitHub as the account that owns this repository, and allow access to it.
 4. Pick the repository and the `main` branch.
 5. Amplify finds `amplify.yml` by itself. If it asks for a service role, let it create one.
+   To get an email when the CRM is slow or failing, open **Advanced settings** and add the environment variable `ALERT_EMAIL` with your address. AWS then sends you a message to confirm.
 6. Choose **Save and deploy**. The first deploy takes a while because it creates the database and sign-in.
 
 ## 3. Create the first admin
@@ -35,8 +36,10 @@ This makes Amplify deploy only after the tests pass.
 1. In Amplify, open **Hosting → Build settings → Incoming webhooks**, and create one for `main`. Copy its URL.
 2. In GitHub, open the repository's **Settings → Secrets and variables → Actions**.
 3. On the **Secrets** tab, add `AMPLIFY_WEBHOOK_URL` with that URL.
-4. On the **Variables** tab, add `CRM_URL` with your CRM address, for example `https://main.abc123.amplifyapp.com`. The Android build reads its connection details from there.
+4. On the **Variables** tab, add `CRM_URL` with your CRM address, for example `https://main.abc123.amplifyapp.com`. The Android build reads its connection details from there, and each deploy is checked at that address.
 5. In Amplify, open **App settings → Branch settings**, select `main`, and turn off auto-build. Otherwise each change deploys twice.
+
+From then on, GitHub waits for each new version, checks that it works, and puts the last good version back if it doesn't. The rollback is a new commit on `main`, so run `git pull` before your next change. If `main` is a protected branch, allow GitHub Actions to push to it.
 
 ## 5. Make a signing key for the Android app
 

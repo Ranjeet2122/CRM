@@ -9,7 +9,7 @@ const r = spawnSync('npx', ['tsx', 'amplify/backend.ts'], {
   encoding: 'utf8',
   shell: process.platform === 'win32',
   env: {
-    ...process.env, CDK_OUTDIR: out, AWS_REGION: 'ap-south-1', CDK_DEFAULT_REGION: 'ap-south-1',
+    ...process.env, AWS_BRANCH: 'main', CDK_OUTDIR: out, AWS_REGION: 'ap-south-1', CDK_DEFAULT_REGION: 'ap-south-1',
     CDK_CONTEXT_JSON: JSON.stringify({ 'amplify-backend-namespace': 'check', 'amplify-backend-name': 'main', 'amplify-backend-type': 'branch' }),
   },
 });

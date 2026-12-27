@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import type { Employee, Role } from '../../../shared/types';
 import { useAction, useAppDispatch, useAppSelector, useMe } from '../../app/hooks';
 import { ago } from '../../components/format';
-import { Dialog, Field, PageHead, Pill, Spinner } from '../../components/ui';
+import { Avatar, Dialog, Field, PageHead, Pill, RowsSkeleton } from '../../components/ui';
 import { createEmployee, updateEmployee } from './teamSlice';
 
 const ROLE_LABEL: Record<Role, string> = { ADMIN: 'Admin', MANAGER: 'Manager', EXECUTIVE: 'Sales executive' };
@@ -12,7 +12,7 @@ export function TeamPage() {
   const me = useMe();
   const { items, loaded } = useAppSelector((s) => s.team);
   const [dialog, setDialog] = useState<Employee | 'add' | null>(null);
-  if (!loaded) return <Spinner label="Loading team" />;
+  if (!loaded) return <><PageHead title="Team" sub="Loading" /><div className="card"><RowsSkeleton label="Loading team" tall /></div></>;
   return (
     <>
       <PageHead title="Team" sub={`${items.filter((e) => e.active).length} active`}>
@@ -24,7 +24,7 @@ export function TeamPage() {
           <tbody className="divide-y divide-line">
             {items.map((e) => (
               <tr key={e.id}>
-                <td className="td"><b className="whitespace-nowrap">{e.name}</b><span className="block text-xs text-muted">{e.email}</span></td>
+                <td className="td"><span className="flex items-center gap-3"><Avatar name={e.name} /><span><b className="whitespace-nowrap">{e.name}</b><span className="block text-xs text-muted">{e.email}</span></span></span></td>
                 <td className="td whitespace-nowrap">{ROLE_LABEL[e.role]}</td>
                 <td className="td">{!e.active ? <Pill>Turned off</Pill> : e.onDuty ? <Pill tone="good">On duty</Pill> : <Pill>Off duty</Pill>}</td>
                 <td className="td whitespace-nowrap">{e.deviceModel ?? <span className="text-muted">Not connected</span>}</td>

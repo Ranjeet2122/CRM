@@ -113,6 +113,16 @@ export interface Device {
   revoked: boolean;
 }
 
+/** Short-lived bookkeeping: request counters, retry keys, import jobs and cache versions. Expires by itself. */
+export interface SystemRow {
+  id: string;
+  /** JSON text. */
+  body?: string | null;
+  count?: number | null;
+  /** Seconds since 1970, when the database may delete the row. */
+  expiresAt: number;
+}
+
 export interface Tables {
   Employee: Employee;
   Lead: Lead;
@@ -120,6 +130,7 @@ export interface Tables {
   Activity: Activity;
   LocationPoint: LocationPoint;
   Device: Device;
+  System: SystemRow;
 }
 export type TableName = keyof Tables;
 
@@ -152,6 +163,12 @@ export interface ImportResult {
   invalid: number;
 }
 
+export interface ImportJob {
+  id: string;
+  status: 'WAITING' | 'DONE' | 'FAILED';
+  result?: ImportResult;
+}
+
 /** Every operation the CRM offers, with its input and output. */
 export interface Ops {
   me: { in: void; out: Employee };
@@ -162,15 +179,25 @@ export interface Ops {
   getLead: { in: { id: string }; out: { lead: Lead; calls: Call[]; activities: Activity[] } };
   saveLead: { in: LeadInput; out: Lead };
   importLeads: { in: { rows: LeadInput[]; ownerIds: string[] }; out: ImportResult };
+  /** Leaves the import to a background job. Ask importStatus how it went. */
+  queueImport: { in: { rows: LeadInput[]; ownerIds: string[] }; out: ImportJob };
+  importStatus: { in: { id: string }; out: ImportJob };
   deleteLead: { in: { id: string }; out: { ok: true } };
   logOutcome: { in: OutcomeInput; out: { lead: Lead; call: Call | null } };
   listCalls: { in: { from: string; to: string }; out: Call[] };
+  /** Newest first, a page at a time. */
+  listCallsPage: { in: { from: string; to: string; cursor?: string | null }; out: { items: Call[]; cursor: string | null } };
   audioUrl: { in: { callId: string; kind: 'recording' | 'voiceNote' }; out: { url: string } };
   locations: { in: { employeeId: string; day: string }; out: LocationPoint[] };
   registerDevice: { in: { model: string; consentVersion: string }; out: { token: string } };
   setDuty: { in: { on: boolean }; out: Employee };
 }
 export type OpName = keyof Ops;
+
+/** Operations that change something. They carry a retry key, so sending one twice does it once. */
+export const WRITE_OPS: ReadonlySet<OpName> = new Set<OpName>([
+  'createEmployee', 'updateEmployee', 'saveLead', 'importLeads', 'queueImport', 'deleteLead', 'logOutcome', 'setDuty',
+]);
 
 export interface DeviceCall {
   phoneKey: string;

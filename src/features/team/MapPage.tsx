@@ -7,7 +7,7 @@ import type { LocationPoint } from '../../../shared/types';
 import { call } from '../../api/client';
 import { useAppSelector, useRefresh } from '../../app/hooks';
 import { ago, formatTime } from '../../components/format';
-import { Empty, ErrorNote, PageHead } from '../../components/ui';
+import { Avatar, Empty, ErrorNote, PageHead } from '../../components/ui';
 
 /** Leaflet popups take HTML, so names go in as text nodes and can never inject markup. */
 const label = (text: string) => { const el = document.createElement('span'); el.textContent = text; return el; };
@@ -68,14 +68,14 @@ export default function MapPage() {
       </PageHead>
       {error && <ErrorNote text={error} retry={load} />}
       <div className="grid gap-5 lg:grid-cols-[17rem_1fr]">
-        <div className="card self-start">
-          <button aria-pressed={!who} className={`min-h-11 w-full rounded-t-xl px-4 text-left text-sm font-semibold ${!who ? 'bg-brand-soft text-brand-dark' : 'hover:bg-paper'}`} onClick={() => setWho(null)}>Everyone</button>
+        <div className="card self-start overflow-hidden">
+          <button aria-pressed={!who} className={`min-h-11 w-full px-4 text-left text-sm font-semibold ${!who ? 'bg-brand-soft text-brand-dark' : 'hover:bg-paper'}`} onClick={() => setWho(null)}>Everyone</button>
           {people.map((e) => (
             <button key={e.id} aria-pressed={who === e.id} onClick={() => setWho(e.id)} className={`flex w-full items-center gap-3 border-t border-line px-4 py-2.5 text-left text-sm ${who === e.id ? 'bg-brand-soft' : 'hover:bg-paper'}`}>
-              <span className="flex-1"><b className="block">{e.name}</b><span className="text-xs text-muted">{e.onDuty ? 'On duty' : 'Off duty'}, seen {ago(e.lastLocationAt).toLowerCase()}</span></span>
+              <Avatar name={e.name} /><span className="flex-1"><b className="block">{e.name}</b><span className="text-xs text-muted">{e.onDuty ? 'On duty' : 'Off duty'}, seen {ago(e.lastLocationAt).toLowerCase()}</span></span>
             </button>
           ))}
-          {!people.length && <Empty title="No locations yet">People appear after they start their day in the phone app.</Empty>}
+          {!people.length && <Empty small title="No locations yet">People appear after they start their day in the phone app.</Empty>}
         </div>
         <div>
           <div ref={box} className="card h-[60dvh] min-h-96 overflow-hidden" />

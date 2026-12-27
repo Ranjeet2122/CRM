@@ -107,9 +107,18 @@ const schema = a.schema({
     .secondaryIndexes((index) => [index('employeeId').name('devicesByEmployee')])
     .authorization((allow) => [allow.group('ADMIN').to(['read'])]),
 
+  /** Request counters, retry keys, import jobs and cache versions. Rows delete themselves. */
+  System: a
+    .model({
+      body: a.string(),
+      count: a.integer(),
+      expiresAt: a.timestamp().required(),
+    })
+    .authorization((allow) => [allow.group('ADMIN').to(['read'])]),
+
   rpc: a
     .mutation()
-    .arguments({ op: a.string().required(), input: a.json() })
+    .arguments({ op: a.string().required(), input: a.json(), key: a.string() })
     .returns(a.json())
     .authorization((allow) => [allow.authenticated()])
     .handler(a.handler.function(crmApi)),

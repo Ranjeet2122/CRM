@@ -4,9 +4,9 @@ A sales CRM and an Android app that together show how many calls each sales exec
 
 | Folder | What it is |
 |---|---|
-| `src/` | CRM website: React, Redux Toolkit, React Router, Tailwind CSS |
+| `src/` | CRM website: React, Redux Toolkit, React Router, Tailwind CSS, Three.js |
 | `mobile/` | Android app: React Native, with Kotlin for calls, recordings and location |
-| `amplify/` | AWS backend: Cognito sign-in, DynamoDB, S3 and one Node.js function |
+| `amplify/` | AWS backend: Cognito sign-in, DynamoDB, S3, a job queue and one Node.js function |
 | `shared/` | CRM rules, types and statistics used by all three |
 | `.github/workflows/` | Tests everything, deploys the CRM and builds the APK |
 
@@ -29,8 +29,10 @@ To put it online, follow [docs/SETUP.md](docs/SETUP.md).
 ## Checks
 
 ```bash
-npm run typecheck && npm test && npm run check:backend
+npm run typecheck && npm test && npm run build && npm run check:dist && npm run check:backend
 ```
+
+What was done to make it ready for daily use is in [docs/PRODUCTION-CHECKLIST.md](docs/PRODUCTION-CHECKLIST.md).
 
 ## How access works
 

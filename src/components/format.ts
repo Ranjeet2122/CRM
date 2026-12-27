@@ -31,3 +31,7 @@ export const formatMoney = (v?: number | null) =>
 /** For <input type="datetime-local">, in office time whatever the computer's own time zone is. */
 export const toInput = (iso?: string | null) => (iso ? new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 16) : '');
 export const fromInput = (v: string) => (v ? new Date(`${v}:00+05:30`).toISOString() : null);
+
+/** ₹12.5L, ₹1.2Cr: for headlines, where the exact amount doesn't matter. */
+export const formatMoneyShort = (v: number) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact', maximumFractionDigits: 1 }).format(v);

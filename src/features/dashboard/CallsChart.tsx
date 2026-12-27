@@ -31,7 +31,7 @@ export function CallsChart({ data }: { data: Bucket[] }) {
               {d.other > 0 && <div className="w-3/5 max-w-6 rounded-t bg-series-other" style={{ height: h(d.other), marginBottom: d.connected ? 2 : 0 }} />}
               {d.connected > 0 && <div className={`w-3/5 max-w-6 bg-series-connected ${d.other ? '' : 'rounded-t'}`} style={{ height: h(d.connected) }} />}
               {hover === i && (
-                <div className={`pointer-events-none absolute top-0 z-10 w-40 rounded-lg bg-night p-3 text-xs text-white shadow-lg ${i > data.length / 2 ? 'right-full mr-1' : 'left-full ml-1'}`}>
+                <div className={`pointer-events-none absolute top-0 z-10 w-40 rounded-xl bg-night p-3 text-xs text-white shadow-lg ${i > data.length / 2 ? 'right-full mr-1' : 'left-full ml-1'}`}>
                   <p className="mb-1 font-semibold">{d.label}</p>
                   <p className="flex justify-between"><span>Connected</span><b className="tabular-nums">{d.connected}</b></p>
                   <p className="flex justify-between"><span>Not connected</span><b className="tabular-nums">{d.other}</b></p>

@@ -1,20 +1,20 @@
 import { Download, PhoneIncoming, PhoneOutgoing } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link } from '../../components/Link';
 import { toCsv } from '../../../shared/csv';
 import { phoneKey } from '../../../shared/phone';
 import { dayOf, formatDuration } from '../../../shared/time';
 import { CALL_STATUS_LABEL, CALL_STATUSES, type Call } from '../../../shared/types';
 import { useAppDispatch, useAppSelector, useMe, useRefresh } from '../../app/hooks';
 import { formatTime, formatWhen } from '../../components/format';
-import { CallPill, dispositionLabel, Empty, ErrorNote, PageHead, Spinner } from '../../components/ui';
+import { Avatar, CallPill, dispositionLabel, Empty, ErrorNote, PageHead, RowsSkeleton } from '../../components/ui';
 import { presetRange, RangePicker, type Preset } from '../dashboard/RangePicker';
 import { leadSelectors } from '../leads/leadsSlice';
 import { AudioButton } from './AudioButton';
 import { fetchCalls } from './callsSlice';
 import { OutcomeDialog } from './OutcomeDialog';
 
-const PAGE = 100;
+const PAGE = 50;
 
 export function CallsPage() {
   const me = useMe();
@@ -54,7 +54,7 @@ export function CallsPage() {
 
   return (
     <>
-      <PageHead title="Calls" sub={ready ? `${rows.length} calls` : undefined}>
+      <PageHead title="Calls" sub={ready ? `${rows.length} calls` : 'Loading'}>
         <RangePicker value={preset} onChange={(p) => { setPreset(p); setShown(PAGE); }} />
         {isManager && <button className="btn" onClick={download} disabled={!ready || !rows.length}><Download className="size-4" />Download CSV</button>}
       </PageHead>
@@ -64,7 +64,7 @@ export function CallsPage() {
         <label className="flex min-h-10 items-center gap-2 px-2 text-sm font-medium"><input type="checkbox" className="size-4 accent-brand" checked={recorded} onChange={(e) => setRecorded(e.target.checked)} />Only recorded</label>
       </div>
       {error && <ErrorNote text={error} retry={load} />}
-      {!ready ? !error && <Spinner label="Loading calls" /> : (
+      {!ready ? !error && <div className="card"><RowsSkeleton label="Loading calls" /></div> : (
         <div className="card overflow-x-auto">
           <table className="w-full">
             <thead><tr className="border-b border-line">{['Lead', ...(isManager ? ['Executive'] : []), 'When', 'Result', 'Talk time', 'Outcome', 'Audio'].map((t) => <th key={t} className="th">{t}</th>)}</tr></thead>
@@ -73,7 +73,7 @@ export function CallsPage() {
                 const Icon = c.direction === 'INCOMING' ? PhoneIncoming : PhoneOutgoing;
                 return (
                   <tr key={c.id}>
-                    <td className="td"><Link className="flex items-center gap-2.5 font-semibold whitespace-nowrap hover:text-brand" to={`/leads/${c.leadId}`}><Icon className="size-4 text-muted" aria-label={c.direction === 'INCOMING' ? 'Received' : 'Made'} />{c.leadName}</Link></td>
+                    <td className="td"><Link className="flex items-center gap-2.5 font-semibold whitespace-nowrap hover:text-brand" to={`/leads/${c.leadId}`}><span className="relative"><Avatar name={c.leadName} /><span className="absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full bg-white shadow-card"><Icon className="size-3 text-brand" aria-label={c.direction === 'INCOMING' ? 'Received' : 'Made'} /></span></span><span className="ml-1">{c.leadName}</span></Link></td>
                     {isManager && <td className="td whitespace-nowrap">{name(c.ownerId)}</td>}
                     <td className="td whitespace-nowrap text-muted">{from === to && c.day === dayOf(from) ? formatTime(c.startedAt) : formatWhen(c.startedAt)}</td>
                     <td className="td"><CallPill status={c.status} /></td>

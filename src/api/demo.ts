@@ -128,7 +128,7 @@ export async function createDemoBackend(): Promise<Backend> {
   const nope = async () => { throw new Error('Passwords are not used in demo mode'); };
   return {
     isDemo: true,
-    call: (op, input) => service.run(op, input, { id: sessionStorage.getItem(KEY) ?? '', isBootstrapAdmin: false }),
+    call: (op, input, retryKey) => service.run(op, input, { id: sessionStorage.getItem(KEY) ?? '', isBootstrapAdmin: false }, retryKey),
     isSignedIn: async () => !!sessionStorage.getItem(KEY),
     async signIn(id) { sessionStorage.setItem(KEY, id); return 'DONE'; },
     setNewPassword: nope, requestReset: nope, confirmReset: nope,

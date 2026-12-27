@@ -29,7 +29,10 @@ export function callStats(calls: Call[]): CallStats {
 
 export function statsByEmployee(calls: Call[], employees: Employee[]) {
   const groups = new Map<string, Call[]>();
-  for (const c of calls) groups.set(c.ownerId, [...(groups.get(c.ownerId) ?? []), c]);
+  for (const c of calls) {
+    const mine = groups.get(c.ownerId);
+    if (mine) mine.push(c); else groups.set(c.ownerId, [c]);
+  }
   return employees
     .filter((e) => e.role === 'EXECUTIVE' || groups.has(e.id))
     .map((employee) => ({ employee, ...callStats(groups.get(employee.id) ?? []) }))

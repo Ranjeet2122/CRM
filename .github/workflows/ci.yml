@@ -26,6 +26,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Check the built website for leaked secrets and size
+        run: npm run check:dist
       - name: Check that the AWS backend builds (nothing is deployed here)
         run: npm run check:backend
 
@@ -79,15 +81,16 @@ jobs:
     needs: crm
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 60
+    permissions:
+      contents: write # to mark the live version, and to put the last good one back
     steps:
-      - name: Start the Amplify build
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Deploy, check the live site, roll back if it is broken
         env:
           WEBHOOK: ${{ secrets.AMPLIFY_WEBHOOK_URL }}
-        run: |
-          if [ -z "$WEBHOOK" ]; then
-            echo "::notice::AMPLIFY_WEBHOOK_URL is not set yet, so nothing was deployed. See docs/SETUP.md."
-            exit 0
-          fi
-          curl -fsS -X POST -H 'Content-Type: application/json' -d '{}' "$WEBHOOK" > /dev/null
-          echo "Amplify is building. Watch it in the Amplify console."
+          CRM_URL: ${{ vars.CRM_URL }}
+        run: node scripts/deploy.mjs
