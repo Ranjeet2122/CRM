@@ -1,5 +1,7 @@
 # Urbanline CRM
 
+[Open the demo](https://ranjeet2122.github.io/CRM/). It runs on made-up data and saves nothing.
+
 A sales CRM and an Android app that together show how many calls each sales executive makes, who they reached, how long they talked, and where they are during working hours.
 
 | Folder | What it is |

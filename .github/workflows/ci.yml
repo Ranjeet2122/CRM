@@ -94,3 +94,29 @@ jobs:
           WEBHOOK: ${{ secrets.AMPLIFY_WEBHOOK_URL }}
           CRM_URL: ${{ vars.CRM_URL }}
         run: node scripts/deploy.mjs
+
+  demo:
+    name: Publish the demo on GitHub Pages
+    needs: crm
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # Without AWS connection details this is the demo: made-up data, nothing saved.
+      - run: npm run build -- --base=./
+      - run: npm run check:dist
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: pages
+        uses: actions/deploy-pages@v4
