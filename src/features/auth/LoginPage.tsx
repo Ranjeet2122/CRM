@@ -1,34 +1,54 @@
+import { Eye, EyeOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { APP_NAME } from '../../../shared/config';
-import { backend, DEMO_USERS } from '../../api/client';
+import { ROLE_LABEL, ROLES, type Role } from '../../../shared/types';
+import { backend, DEMO_EMAIL, DEMO_PASSWORD } from '../../api/client';
 import { useAction, useAppDispatch, useAppSelector } from '../../app/hooks';
 import { Room } from '../../components/Rooms';
 import { Field } from '../../components/ui';
-import { loadSession, signOut } from './authSlice';
+import { clearError, loadSession, signOut } from './authSlice';
 
 type Mode = 'signIn' | 'newPassword' | 'forgot' | 'reset';
 const TITLE: Record<Mode, string> = { signIn: 'Sign in', newPassword: 'Choose your password', forgot: 'Reset your password', reset: 'Enter the code' };
 
+const ABOUT: Record<Role, string> = {
+  ADMIN: 'Runs the CRM and adds people.',
+  MANAGER: 'Follows the whole team, its calls and its leads.',
+  EXECUTIVE: 'Works on their own leads and calls.',
+};
+
 export function LoginPage() {
   const dispatch = useAppDispatch();
-  const { isDemo, error } = useAppSelector((s) => s.auth);
+  const { isDemo, error, wrongRole } = useAppSelector((s) => s.auth);
   const { busy, run } = useAction();
+  const [role, setRole] = useState<Role>(() => ROLES.find((r) => r === localStorage.getItem('role')) ?? 'EXECUTIVE');
+  const [show, setShow] = useState(false);
   const [mode, setMode] = useState<Mode>('signIn');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState<string | null>(null);
+  const [password, setPassword] = useState<string | null>(null);
   const [code, setCode] = useState('');
+
+  // The demo has its own accounts. They are filled in until someone types something else.
+  const mail = email ?? (isDemo ? DEMO_EMAIL[role] : '');
+  const pass = password ?? (isDemo && mode === 'signIn' ? DEMO_PASSWORD : '');
+  const choose = (r: Role) => {
+    setRole(r);
+    localStorage.setItem('role', r);
+    if (isDemo) { setEmail(null); setPassword(null); }
+    if (wrongRole) dispatch(clearError());
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     run(async () => {
       const b = await backend;
-      const user = email.trim().toLowerCase();
+      const user = mail.trim().toLowerCase();
       if (mode === 'signIn') {
-        if ((await b.signIn(user, password)) === 'NEW_PASSWORD') { setPassword(''); setMode('newPassword'); return; }
-      } else if (mode === 'newPassword') await b.setNewPassword(password);
-      else if (mode === 'forgot') { await b.requestReset(user); setPassword(''); setMode('reset'); return; }
-      else { await b.confirmReset(user, code.trim(), password); await b.signIn(user, password); }
-      await dispatch(loadSession());
+        if ((await b.signIn(user, pass)) === 'NEW_PASSWORD') { setPassword(null); setMode('newPassword'); return; }
+      } else if (mode === 'newPassword') await b.setNewPassword(pass);
+      else if (mode === 'forgot') { await b.requestReset(user); setPassword(null); setMode('reset'); return; }
+      else { await b.confirmReset(user, code.trim(), pass); await b.signIn(user, pass); }
+      await dispatch(loadSession(role));
     });
   };
   const isNew = mode === 'newPassword' || mode === 'reset';
@@ -43,33 +63,38 @@ export function LoginPage() {
       </section>
       <section className="grid place-items-center rounded-t-[2rem] bg-white p-6 py-10 text-ink lg:my-4 lg:mr-4 lg:rounded-[2rem]">
         <div className="w-full max-w-sm">
-          <h1 className="text-3xl leading-tight font-extrabold">{isDemo ? 'Try the demo' : TITLE[mode]}</h1>
+          <h1 className="text-3xl leading-tight font-extrabold">{TITLE[mode]}</h1>
           {error && (
             <div role="alert" className="mt-4 rounded-lg bg-bad-soft px-4 py-3 text-sm text-bad">{error}{' '}
-              <button className="font-semibold underline" onClick={() => dispatch(signOut())}>Use another account</button></div>
+              {!wrongRole && <button className="font-semibold underline" onClick={() => dispatch(signOut())}>Use another account</button>}</div>
           )}
-          {isDemo ? (
-            <div className="mt-2 space-y-3">
-              <p className="pb-2 text-sm text-muted">Everything here is made up. Pick a role to see what that person sees.</p>
-              {DEMO_USERS.map((u, i) => (
-                <button key={u.id} disabled={busy} className={`btn min-h-12 w-full ${i === 0 ? 'btn-primary' : ''}`}
-                  onClick={() => run(async () => { await (await backend).signIn(u.id, ''); await dispatch(loadSession()); })}>Open as {u.label.toLowerCase()}</button>
-              ))}
-            </div>
-          ) : (
+          {mode === 'signIn' && (
+            <>
+              <div role="group" aria-label="Sign in as" className="mt-5 grid grid-cols-3 gap-1 rounded-2xl bg-paper p-1">
+                {ROLES.map((r) => (
+                  <button key={r} type="button" aria-pressed={role === r} disabled={busy} onClick={() => choose(r)}
+                    className={`min-h-11 rounded-xl px-1 text-sm font-semibold transition-colors ${role === r ? 'bg-night text-white' : 'hover:bg-white'}`}>{ROLE_LABEL[r]}</button>
+                ))}
+              </div>
+              <p className="mt-3 text-sm text-muted">{ABOUT[role]}</p>
+            </>
+          )}
             <form className="mt-6 space-y-4" onSubmit={submit}>
-              {mode !== 'newPassword' && <Field label="Email"><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>}
+              {mode !== 'newPassword' && <Field label="Email"><input className="input" type="email" autoComplete="username" required value={mail} onChange={(e) => setEmail(e.target.value)} /></Field>}
               {mode === 'reset' && <Field label="Code from your email"><input className="input" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} /></Field>}
               {mode !== 'forgot' && (
                 <Field label={isNew ? 'New password' : 'Password'} hint={isNew ? 'At least 8 characters, with a capital letter, a number and a symbol.' : undefined}>
-                  <input className="input" type="password" autoComplete={isNew ? 'new-password' : 'current-password'} minLength={isNew ? 8 : undefined} required value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <span className="relative block">
+                    <input className="input pr-12" type={show ? 'text' : 'password'} autoComplete={isNew ? 'new-password' : 'current-password'} minLength={isNew ? 8 : undefined} required value={pass} onChange={(e) => setPassword(e.target.value)} />
+                    <button type="button" className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <EyeOff className="size-4.5" /> : <Eye className="size-4.5" />}</button>
+                  </span>
                 </Field>
               )}
-              <button className="btn btn-primary min-h-12 w-full" disabled={busy}>{busy ? 'Please wait…' : { signIn: 'Sign in', newPassword: 'Save password', forgot: 'Email me a code', reset: 'Save password' }[mode]}</button>
+              <button className="btn btn-primary min-h-12 w-full" disabled={busy}>{busy ? 'Please wait…' : { signIn: `Sign in as ${ROLE_LABEL[role].toLowerCase()}`, newPassword: 'Save password', forgot: 'Email me a code', reset: 'Save password' }[mode]}</button>
               {mode === 'signIn' && <button type="button" className="text-sm font-semibold text-brand" onClick={() => setMode('forgot')}>Forgot password?</button>}
               {(mode === 'forgot' || mode === 'reset') && <button type="button" className="text-sm font-semibold text-brand" onClick={() => setMode('signIn')}>Back to sign in</button>}
             </form>
-          )}
+            {isDemo && mode === 'signIn' && <p className="mt-6 rounded-xl bg-paper px-4 py-3 text-sm">This demo has made-up data, and its email and password are filled in. People you add on the Team page start with the password <b>{DEMO_PASSWORD}</b>.</p>}
         </div>
       </section>
     </main>

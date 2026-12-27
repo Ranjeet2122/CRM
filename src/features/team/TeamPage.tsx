@@ -1,12 +1,10 @@
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import type { Employee, Role } from '../../../shared/types';
+import { ROLE_LABEL, type Employee, type Role } from '../../../shared/types';
 import { useAction, useAppDispatch, useAppSelector, useMe } from '../../app/hooks';
 import { ago } from '../../components/format';
 import { Avatar, Dialog, Field, PageHead, Pill, RowsSkeleton } from '../../components/ui';
 import { createEmployee, updateEmployee } from './teamSlice';
-
-const ROLE_LABEL: Record<Role, string> = { ADMIN: 'Admin', MANAGER: 'Manager', EXECUTIVE: 'Sales executive' };
 
 export function TeamPage() {
   const me = useMe();

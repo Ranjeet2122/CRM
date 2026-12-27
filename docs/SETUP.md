@@ -26,8 +26,8 @@ In the AWS console, open **Billing and Cost Management → Budgets → Create bu
 1. In Amplify, open the app, then the `main` branch, then **Authentication → User management**.
 2. Choose **Create user** and enter your email and a temporary password.
 3. Add that user to the **ADMIN** group. If the page doesn't offer groups, open the user pool in **Amazon Cognito → Groups → ADMIN → Add user to group**.
-4. Open the CRM at the `amplifyapp.com` address, sign in and choose your own password.
-5. Add everyone else from the CRM's **Team** page. They get a temporary password by email.
+4. Open the CRM at the `amplifyapp.com` address, choose **Admin**, sign in and choose your own password.
+5. Add managers and sales executives from the CRM's **Team** page. Each gets a temporary password by email, chooses their role on the sign-in page and then picks their own password. An account only works on the sign-in of its own role.
 
 ## 4. Let GitHub Actions deploy
 

@@ -1,3 +1,4 @@
+import { ROLE_LABEL } from '../../shared/types';
 import { CalendarClock, KanbanSquare, LayoutDashboard, LogOut, MapPin, Menu, PhoneCall, Search, UserRoundCog, Users, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
@@ -65,8 +66,8 @@ export function Layout() {
         </nav>
         <div className="m-3 flex items-center gap-2.5 rounded-2xl bg-white/8 p-3 max-lg:mb-24">
           <Avatar name={me.name} />
-          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{me.name}</p><p className="text-xs text-white/70">{{ ADMIN: 'Admin', MANAGER: 'Manager', EXECUTIVE: 'Sales executive' }[me.role]}</p></div>
-          <button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-xl text-white/75 hover:bg-white/10 hover:text-white" onClick={() => dispatch(signOut())}><LogOut className="size-4.5" /></button>
+          <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{me.name}</p><p className="text-xs text-white/70">{ROLE_LABEL[me.role]}</p></div>
+          <button aria-label="Sign out" title="Sign out" className="grid size-10 place-items-center rounded-xl text-white/75 hover:bg-white/10 hover:text-white" onClick={() => { location.hash = '#/'; dispatch(signOut()); }}><LogOut className="size-4.5" /></button>
         </div>
       </aside>
       {isDemo && <p className="bg-sun px-4 py-1.5 text-center text-sm font-medium text-night lg:mx-6 lg:mt-3 lg:rounded-xl">Demo with made-up data. Changes disappear when you reload.</p>}

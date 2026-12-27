@@ -3,7 +3,7 @@ import { MemoryRepo } from '../../shared/repo';
 import { createService } from '../../shared/service';
 import { addDays, dayOf, dayStart } from '../../shared/time';
 import { DISPOSITIONS, STAGES, type Call, type Employee, type Lead, type Stage } from '../../shared/types';
-import type { Backend } from './client';
+import { DEMO_EMAIL, DEMO_PASSWORD, type Backend } from './client';
 
 // Fixed seed, so the sample data looks the same on every load.
 let seed = 42;
@@ -32,7 +32,7 @@ async function seedData(repo: MemoryRepo) {
     field('demo-neha', 'Neha Shaikh', 18.5913, 73.7389, true, 6, 31),
     field('demo-omkar', 'Omkar Jadhav', 18.4575, 73.8508, false, 140, 67),
   ];
-  for (const e of [person('demo-admin', 'Demo Admin', 'ADMIN'), person('demo-manager', 'Demo Manager', 'MANAGER'), ...execs]) {
+  for (const e of [person('demo-admin', 'Demo Admin', 'ADMIN', { email: DEMO_EMAIL.ADMIN }), person('demo-manager', 'Demo Manager', 'MANAGER', { email: DEMO_EMAIL.MANAGER }), ...execs]) {
     await repo.put('Employee', e);
   }
 
@@ -119,19 +119,37 @@ function sampleAudio(): string {
 export async function createDemoBackend(): Promise<Backend> {
   const repo = new MemoryRepo();
   await seedData(repo);
+  // Stands in for Cognito: people added in the demo get the same password, and must choose their own at first sign-in.
+  const accounts = new Map((await repo.scan('Employee')).items.map((e: Employee) => [e.email, { id: e.id, password: DEMO_PASSWORD, isNew: false }]));
   const service = createService({
     repo, now: () => new Date(), newId: () => crypto.randomUUID(), newToken: () => crypto.randomUUID(), hash: async (t) => t,
-    users: { find: async (id) => ({ email: id }), create: async () => ({ id: crypto.randomUUID() }), setActive: async () => {} },
+    users: { find: async (id) => ({ email: id }), create: async ({ email }) => {
+      const account = { id: crypto.randomUUID(), password: DEMO_PASSWORD, isNew: true };
+      accounts.set(email, account);
+      return account;
+    }, setActive: async () => {} },
     files: { putUrl: async () => '', getUrl: async () => sampleAudio(), exists: async () => true },
   });
   const KEY = 'demo-user';
-  const nope = async () => { throw new Error('Passwords are not used in demo mode'); };
+  const nope = async () => { throw new Error("The demo can't send emails. This works in the real CRM."); };
+  let waiting = '';
   return {
     isDemo: true,
     call: (op, input, retryKey) => service.run(op, input, { id: sessionStorage.getItem(KEY) ?? '', isBootstrapAdmin: false }, retryKey),
     isSignedIn: async () => !!sessionStorage.getItem(KEY),
-    async signIn(id) { sessionStorage.setItem(KEY, id); return 'DONE'; },
-    setNewPassword: nope, requestReset: nope, confirmReset: nope,
+    async signIn(email, password) {
+      const account = accounts.get(email);
+      if (!account || account.password !== password) throw new Error('Wrong email or password');
+      if (account.isNew) { waiting = email; return 'NEW_PASSWORD'; }
+      sessionStorage.setItem(KEY, account.id);
+      return 'DONE';
+    },
+    async setNewPassword(password) {
+      const account = accounts.get(waiting)!;
+      Object.assign(account, { password, isNew: false });
+      sessionStorage.setItem(KEY, account.id);
+    },
+     requestReset: nope, confirmReset: nope,
     async signOut() { sessionStorage.removeItem(KEY); },
   };
 }

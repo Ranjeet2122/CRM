@@ -1,4 +1,4 @@
-import { WRITE_OPS, type OpName, type Ops } from '../../shared/types';
+import { WRITE_OPS, type OpName, type Ops, type Role } from '../../shared/types';
 import { createResilience } from './resilience';
 
 export type SignInStep = 'DONE' | 'NEW_PASSWORD';
@@ -15,11 +15,9 @@ export interface Backend {
   signOut(): Promise<void>;
 }
 
-export const DEMO_USERS = [
-  { id: 'demo-admin', label: 'Admin' },
-  { id: 'demo-manager', label: 'Manager' },
-  { id: 'demo-asha', label: 'Sales executive' },
-];
+/** Made-up accounts that only exist in demo mode. Real accounts and passwords live in Amazon Cognito. */
+export const DEMO_PASSWORD = 'Demo@1234';
+export const DEMO_EMAIL: Record<Role, string> = { ADMIN: 'admin@example.com', MANAGER: 'manager@example.com', EXECUTIVE: 'asha@example.com' };
 
 // Amplify writes this file when the backend is deployed. Without it, the CRM runs on sample data.
 const found = import.meta.glob('../../amplify_outputs.json', { import: 'default' });
