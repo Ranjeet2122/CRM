@@ -78,6 +78,8 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.salescrm"
+    // Run the unit tests against the same release build that goes on the phones.
+    testBuildType "release"
     defaultConfig {
         applicationId "com.salescrm"
         minSdkVersion rootProject.ext.minSdkVersion
