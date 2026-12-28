@@ -1,6 +1,6 @@
 import type { Stage } from '../../shared/types';
 
-/** Photos of Urbanline's own work, one for each stage. */
+/** AI-generated pictures, one for each stage. They do not show Urbanline's own work. */
 const PHOTO: Record<Stage, number> = { NEW: 0, CONTACTED: 1, SITE_VISIT: 2, QUOTATION: 3, NEGOTIATION: 4, WON: 5, LOST: 0 };
 
 export function StagePhoto({ stage, className = '' }: { stage: Stage; className?: string }) {

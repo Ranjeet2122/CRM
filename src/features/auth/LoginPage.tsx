@@ -54,7 +54,7 @@ export function LoginPage() {
 
   return (
     <main className="login grid min-h-dvh bg-white max-lg:grid-rows-[auto_1fr] lg:grid-cols-[7fr_5fr]">
-      <img src="./photos/login.webp" alt="A kitchen made by Urbanline Interiors" className="h-52 w-full object-cover sm:h-72 lg:absolute lg:inset-y-0 lg:left-0 lg:h-full lg:w-7/12" />
+      <img src="./photos/login.webp" alt="A living room with a cream sofa, a walnut panel and a navy armchair (AI-generated image)" className="h-52 w-full object-cover sm:h-72 lg:absolute lg:inset-y-0 lg:left-0 lg:h-full lg:w-7/12" />
       <section className="grid place-items-center p-6 py-10 lg:col-start-2">
         <div className="w-full max-w-sm">
           <Logo className="mb-10 w-52" />
