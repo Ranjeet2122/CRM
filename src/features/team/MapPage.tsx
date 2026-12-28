@@ -48,12 +48,12 @@ export default function MapPage() {
     layer.clearLayers();
     const pts: L.LatLngTuple[] = who ? trail.map((p) => [p.lat, p.lng]) : people.map((e) => [e.lastLat!, e.lastLng!]);
     if (who) {
-      L.polyline(pts, { color: '#4f46e5', weight: 3 }).addTo(layer);
+      L.polyline(pts, { color: '#342d71', weight: 3 }).addTo(layer);
       trail.forEach((p, i) => L.circleMarker([p.lat, p.lng], {
-        radius: i === trail.length - 1 ? 8 : 5, color: '#fff', weight: 2, fillColor: i === trail.length - 1 ? '#f2a600' : '#4f46e5', fillOpacity: 1,
+        radius: i === trail.length - 1 ? 8 : 5, color: '#fff', weight: 2, fillColor: i === trail.length - 1 ? '#d9b800' : '#342d71', fillOpacity: 1,
       }).bindTooltip(label(formatTime(p.at))).addTo(layer));
     } else {
-      people.forEach((e) => L.circleMarker([e.lastLat!, e.lastLng!], { radius: 9, color: '#fff', weight: 2, fillColor: e.onDuty ? '#4f46e5' : '#8f8da3', fillOpacity: 1 })
+      people.forEach((e) => L.circleMarker([e.lastLat!, e.lastLng!], { radius: 9, color: '#fff', weight: 2, fillColor: e.onDuty ? '#342d71' : '#8f8da3', fillOpacity: 1 })
         .bindTooltip(label(e.name), { permanent: true, direction: 'top', offset: [0, -8] }).on('click', () => setWho(e.id)).addTo(layer));
     }
     // Move the view only when the selection changes, not on every refresh.

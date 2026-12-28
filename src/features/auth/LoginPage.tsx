@@ -1,10 +1,9 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { APP_NAME } from '../../../shared/config';
 import { ROLE_LABEL, ROLES, type Role } from '../../../shared/types';
 import { backend, DEMO_EMAIL, DEMO_PASSWORD } from '../../api/client';
 import { useAction, useAppDispatch, useAppSelector } from '../../app/hooks';
-import { Room } from '../../components/Rooms';
+import { Logo } from '../../components/StagePhoto';
 import { Field } from '../../components/ui';
 import { clearError, loadSession, signOut } from './authSlice';
 
@@ -54,26 +53,22 @@ export function LoginPage() {
   const isNew = mode === 'newPassword' || mode === 'reset';
 
   return (
-    <main className="login night grid min-h-dvh lg:grid-cols-[7fr_5fr]">
-      <section className="flex min-w-0 flex-col p-6 lg:p-10">
-        <p className="flex items-center gap-2.5 font-display text-xl font-bold"><img src="./icon.svg" alt="" width={36} height={36} className="rounded-xl ring-1 ring-white/20" />{APP_NAME}</p>
-        <p className="mt-6 max-w-xl font-display text-4xl leading-[1.02] font-extrabold lg:mt-10 lg:text-6xl">From first call to <span className="text-sun">finished home.</span></p>
-        <p className="mt-3 max-w-md text-white/75">Every call, lead and follow-up of the sales team in one place.</p>
-        <Room level={5} assemble className="mx-auto mt-4 h-64 w-full max-w-160 sm:h-80 lg:h-auto lg:min-h-0 lg:flex-1" />
-      </section>
-      <section className="grid place-items-center rounded-t-[2rem] bg-white p-6 py-10 text-ink lg:my-4 lg:mr-4 lg:rounded-[2rem]">
+    <main className="login grid min-h-dvh bg-white max-lg:grid-rows-[auto_1fr] lg:grid-cols-[7fr_5fr]">
+      <img src="./photos/login.webp" alt="A kitchen made by Urbanline Interiors" className="h-52 w-full object-cover sm:h-72 lg:absolute lg:inset-y-0 lg:left-0 lg:h-full lg:w-7/12" />
+      <section className="grid place-items-center p-6 py-10 lg:col-start-2">
         <div className="w-full max-w-sm">
-          <h1 className="text-3xl leading-tight font-extrabold">{TITLE[mode]}</h1>
+          <Logo className="mb-10 w-52" />
+          <h1 className="text-3xl leading-tight font-bold">{TITLE[mode]}</h1>
           {error && (
             <div role="alert" className="mt-4 rounded-lg bg-bad-soft px-4 py-3 text-sm text-bad">{error}{' '}
               {!wrongRole && <button className="font-semibold underline" onClick={() => dispatch(signOut())}>Use another account</button>}</div>
           )}
           {mode === 'signIn' && (
             <>
-              <div role="group" aria-label="Sign in as" className="mt-5 grid grid-cols-3 gap-1 rounded-2xl bg-paper p-1">
+              <div role="group" aria-label="Sign in as" className="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-paper p-1">
                 {ROLES.map((r) => (
                   <button key={r} type="button" aria-pressed={role === r} disabled={busy} onClick={() => choose(r)}
-                    className={`min-h-11 rounded-xl px-1 text-sm font-semibold transition-colors ${role === r ? 'bg-night text-white' : 'hover:bg-white'}`}>{ROLE_LABEL[r]}</button>
+                    className={`min-h-11 rounded-lg px-1 text-sm font-semibold transition-colors ${role === r ? 'bg-night text-white' : 'hover:bg-white'}`}>{ROLE_LABEL[r]}</button>
                 ))}
               </div>
               <p className="mt-3 text-sm text-muted">{ABOUT[role]}</p>

@@ -5,7 +5,6 @@ import { formatDuration } from '../../../shared/time';
 import { useAppDispatch, useAppSelector, useMe, useRefresh } from '../../app/hooks';
 import { formatWhen } from '../../components/format';
 import { Link } from '../../components/Link';
-import { Tilt } from '../../components/Tilt';
 import { Avatar, Empty, ErrorNote, Pill, RowsSkeleton, Skeleton } from '../../components/ui';
 import { fetchCalls } from '../calls/callsSlice';
 import { CallsChart } from './CallsChart';
@@ -33,10 +32,10 @@ export function DashboardPage() {
   const duty = team.filter((e) => e.onDuty).length;
 
   const tiles = [
-    { label: 'Leads reached', value: s.leadsReached, sub: 'Spoke at least once', icon: Handshake, tone: 'bg-sun text-night shadow-[0_4px_0_var(--color-sun-dark)]' },
-    { label: 'Calls', value: s.calls, sub: `${s.outgoing} made, ${s.calls - s.outgoing} received`, icon: PhoneCall, tone: 'bg-brand text-white shadow-[0_4px_0_#2b2494]' },
-    { label: 'Connected', value: pct(s.connectRate), sub: `${s.connected} of ${s.calls} calls`, icon: PhoneIncoming, tone: 'bg-[#b9b2fb] text-night shadow-[0_4px_0_#8379dd]' },
-    { label: 'Talk time', value: formatDuration(s.talkSec), sub: `${formatDuration(s.avgTalkSec)} average`, icon: Clock3, tone: 'bg-night text-white shadow-[0_4px_0_#060419]' },
+    { label: 'Leads reached', value: s.leadsReached, sub: 'Spoke at least once', icon: Handshake, tone: 'bg-sun text-night' },
+    { label: 'Calls', value: s.calls, sub: `${s.outgoing} made, ${s.calls - s.outgoing} received`, icon: PhoneCall, tone: 'bg-brand text-white' },
+    { label: 'Connected', value: pct(s.connectRate), sub: `${s.connected} of ${s.calls} calls`, icon: PhoneIncoming, tone: 'bg-[#dcdae9] text-night' },
+    { label: 'Talk time', value: formatDuration(s.talkSec), sub: `${formatDuration(s.avgTalkSec)} average`, icon: Clock3, tone: 'bg-night text-white' },
   ];
   return (
     <>
@@ -47,11 +46,11 @@ export function DashboardPage() {
       {error && <ErrorNote text={error} retry={load} />}
       <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {tiles.map(({ label, value, sub, icon: Icon, tone }) => (
-          <Tilt key={label} className="card p-4 sm:p-5">
-            <dt className="flex items-center gap-2.5 text-sm font-semibold"><span className={`grid size-9 place-items-center rounded-xl ${tone}`}><Icon className="size-4.5" aria-hidden="true" /></span>{label}</dt>
-            <dd className="mt-3 h-10 font-display text-3xl leading-10 font-extrabold whitespace-nowrap sm:text-4xl sm:leading-10">{ready ? value : <Skeleton className="h-9 w-24" />}</dd>
+          <div key={label} className="card p-4 sm:p-5">
+            <dt className="flex items-center gap-2.5 text-sm font-semibold"><span className={`grid size-9 place-items-center rounded-lg ${tone}`}><Icon className="size-4.5" aria-hidden="true" /></span>{label}</dt>
+            <dd className="mt-3 h-10 font-display text-3xl leading-10 font-bold whitespace-nowrap sm:text-4xl sm:leading-10">{ready ? value : <Skeleton className="h-9 w-24" />}</dd>
             <dd className="mt-0.5 h-5 truncate text-xs leading-5 text-muted sm:text-sm">{ready ? sub : <Skeleton className="mt-1 h-3.5 w-32" />}</dd>
-          </Tilt>
+          </div>
         ))}
       </dl>
       <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">

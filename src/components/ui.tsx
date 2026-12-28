@@ -5,13 +5,11 @@ import {
 } from '../../shared/types';
 import { useAppDispatch, useAppSelector } from '../app/hooks';
 import { dismissed, type Toast } from '../app/toastSlice';
-import { RoomImage } from './Rooms';
 
-/** Nothing here yet. The empty room says it without words. */
+/** Nothing here yet. */
 export function Empty({ title, children, small }: { title: string; children?: ReactNode; small?: boolean }) {
   return (
     <div className={`px-6 text-center ${small ? 'py-6' : 'py-10'}`}>
-      <RoomImage level={0} className={`mx-auto mb-3 h-auto ${small ? 'w-20' : 'w-32'}`} />
       <p className="font-display text-lg leading-tight font-bold">{title}</p>
       {children && <div className="mx-auto mt-1 max-w-sm text-sm text-muted">{children}</div>}
     </div>
@@ -33,7 +31,7 @@ export function RowsSkeleton({ rows = 8, label, tall }: { rows?: number; label: 
   );
 }
 
-const AVATAR = ['bg-brand text-white', 'bg-sun text-night', 'bg-[#b9b2fb] text-night', 'bg-night text-white', 'bg-[#ffe39a] text-night'];
+const AVATAR = ['bg-brand text-white', 'bg-sun text-night', 'bg-[#dcdae9] text-night', 'bg-night text-white', 'bg-[#fff6a0] text-night'];
 export function Avatar({ name, big }: { name: string; big?: boolean }) {
   const n = [...name].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7);
   const letters = name.split(/\s+/).filter(Boolean);
@@ -55,7 +53,7 @@ export function ErrorNote({ text, retry }: { text: string; retry: () => void }) 
 export function PageHead({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-3xl leading-none font-extrabold sm:text-4xl">{title}</h1>{sub && <p className="mt-1 text-sm text-muted">{sub}</p>}</div>
+      <div><h1 className="text-3xl leading-tight font-bold sm:text-4xl">{title}</h1>{sub && <p className="mt-1 text-sm text-muted">{sub}</p>}</div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </header>
   );

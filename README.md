@@ -6,7 +6,7 @@ A sales CRM and an Android app that together show how many calls each sales exec
 
 | Folder | What it is |
 |---|---|
-| `src/` | CRM website: React, Redux Toolkit, React Router, Tailwind CSS, Three.js |
+| `src/` | CRM website: React, Redux Toolkit, React Router, Tailwind CSS |
 | `mobile/` | Android app: React Native, with Kotlin for calls, recordings and location |
 | `amplify/` | AWS backend: Cognito sign-in, DynamoDB, S3, a job queue and one Node.js function |
 | `shared/` | CRM rules, types and statistics used by all three |

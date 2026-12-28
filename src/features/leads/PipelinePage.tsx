@@ -3,7 +3,7 @@ import { Link } from '../../components/Link';
 import { STAGE_LABEL, STAGES, type Stage } from '../../../shared/types';
 import { useAction, useAppDispatch, useAppSelector, useMe } from '../../app/hooks';
 import { ago, formatMoney } from '../../components/format';
-import { RoomImage, STAGE_LEVEL } from '../../components/Rooms';
+import { StagePhoto } from '../../components/StagePhoto';
 import { PageHead, Skeleton } from '../../components/ui';
 import { leadSelectors, logOutcome } from './leadsSlice';
 
@@ -31,16 +31,16 @@ export function PipelinePage() {
         {STAGES.map((stage) => {
           const col = visible.filter((l) => l.stage === stage);
           return (
-            <section key={stage} aria-label={STAGE_LABEL[stage]} className={`w-64 shrink-0 snap-start overflow-hidden rounded-2xl bg-[#e4e0f6] ${over === stage ? 'ring-3 ring-brand' : ''}`}
+            <section key={stage} aria-label={STAGE_LABEL[stage]} className={`w-64 shrink-0 snap-start overflow-hidden rounded-xl bg-[#e9e9e5] ${over === stage ? 'ring-3 ring-brand' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(null)}
               onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/plain'); if (leads.some((l) => l.id === id && l.stage !== stage)) move(id, stage); }}>
-              <header className="night flex items-center gap-2 py-2 pr-3 pl-4">
-                <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight font-bold">{STAGE_LABEL[stage]}</h2><p className="text-xs text-white/75">{col.length}, {formatMoney(col.reduce((s, l) => s + (l.value ?? 0), 0))}</p></div>
-                <RoomImage level={STAGE_LEVEL[stage]} className={`h-auto w-16 ${stage === 'LOST' ? 'opacity-40' : ''}`} />
+              <header>
+                <StagePhoto stage={stage} className="h-24 w-full" />
+                <div className="px-3 pt-3 pb-1"><h2 className="text-lg leading-tight font-bold">{STAGE_LABEL[stage]}</h2><p className="text-xs text-muted">{col.length}, {formatMoney(col.reduce((s, l) => s + (l.value ?? 0), 0))}</p></div>
               </header>
               <ul className="space-y-2 p-2">
                 {col.slice(0, MAX).map((l) => (
-                  <li key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)} className="card cursor-grab p-3 text-sm transition-[translate,box-shadow] duration-150 hover:-translate-y-1 hover:shadow-lift active:cursor-grabbing">
+                  <li key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)} className="card cursor-grab p-3 text-sm transition-shadow hover:shadow-lift active:cursor-grabbing">
                     <Link draggable={false} to={`/leads/${l.id}`} className="font-semibold hover:text-brand">{l.name}</Link>
                     <p className="truncate text-muted">{l.requirement}</p>
                     <p className="mt-2 flex justify-between text-xs text-muted"><b className="text-ink">{formatMoney(l.value)}</b>{l.lastContactedAt ? ago(l.lastContactedAt) : 'Not called'}</p>

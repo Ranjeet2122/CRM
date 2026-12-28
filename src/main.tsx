@@ -14,7 +14,7 @@ function App() {
   const dispatch = useAppDispatch();
   const status = useAppSelector((s) => s.auth.status);
   useEffect(() => { dispatch(loadSession(undefined)); }, [dispatch]);
-  if (status === 'loading') return <div role="status" aria-label="Opening CRM" className="p-4 lg:pl-70"><Skeleton className="h-100 w-full rounded-3xl" /></div>;
+  if (status === 'loading') return <div role="status" aria-label="Opening CRM" className="p-4 lg:pl-70"><Skeleton className="h-100 w-full rounded-xl" /></div>;
   return <>{status === 'signedIn' ? <RouterProvider router={router} /> : <LoginPage />}<Toasts /></>;
 }
 

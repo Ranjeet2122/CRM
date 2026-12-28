@@ -10,7 +10,7 @@ import { STAGE_LABEL, STAGES, type Activity, type Call, type Stage } from '../..
 import { call as api } from '../../api/client';
 import { useAction, useAppDispatch, useAppSelector, useMe, useRefresh } from '../../app/hooks';
 import { formatMoney, formatWhen } from '../../components/format';
-import { Room, STAGE_LEVEL } from '../../components/Rooms';
+import { StagePhoto } from '../../components/StagePhoto';
 import { CallPill, Dialog, dispositionLabel, Empty, ErrorNote, RowsSkeleton, Skeleton } from '../../components/ui';
 import { AudioButton } from '../calls/AudioButton';
 import { OutcomeDialog } from '../calls/OutcomeDialog';
@@ -37,7 +37,7 @@ function LeadDetail({ id }: { id: string }) {
   useRefresh(load, [id]);
 
   const back = <Link to="/leads" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"><ArrowLeft className="size-4" />Leads</Link>;
-  if (!lead) return loaded ? <>{back}<div className="card"><Empty title="Lead not found">It may have been deleted or assigned to someone else.</Empty></div></> : <Skeleton className="h-75 w-full rounded-3xl" />;
+  if (!lead) return loaded ? <>{back}<div className="card"><Empty title="Lead not found">It may have been deleted or assigned to someone else.</Empty></div></> : <Skeleton className="h-75 w-full rounded-xl" />;
   const move = (stage: Stage) => run(() => dispatch(logOutcome({ leadId: lead.id, stage })).unwrap(), `Moved to ${STAGE_LABEL[stage]}`).then(load);
   const s = callStats(detail?.calls ?? []);
   const digits = lead.phone.replace(/\D/g, '');
@@ -50,10 +50,10 @@ function LeadDetail({ id }: { id: string }) {
   return (
     <>
       {back}
-      <header className="night grid items-center overflow-hidden rounded-3xl shadow-lift md:grid-cols-[1fr_18rem] lg:grid-cols-[1fr_22rem]">
+      <header className="card grid overflow-hidden md:grid-cols-[1fr_18rem] lg:grid-cols-[1fr_22rem]">
         <div className="min-w-0 p-5 sm:p-8">
-          <h1 className="text-4xl leading-none font-extrabold break-words sm:text-5xl">{lead.name}</h1>
-          <p className="mt-2 text-lg text-white/80 tabular-nums">{formatPhone(lead.phone)}{lead.value ? <b className="ml-4 text-sun">{formatMoney(lead.value)}</b> : null}</p>
+          <h1 className="text-3xl leading-tight font-bold break-words sm:text-4xl">{lead.name}</h1>
+          <p className="mt-2 text-lg text-muted tabular-nums">{formatPhone(lead.phone)}{lead.value ? <b className="ml-4 text-ink">{formatMoney(lead.value)}</b> : null}</p>
           <div className="mt-5 flex flex-wrap gap-2 text-ink">
             <a className="btn btn-sun" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}><Phone className="size-4" />Call</a>
             <a className="btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"><MessageCircle className="size-4" />WhatsApp</a>
@@ -67,12 +67,12 @@ function LeadDetail({ id }: { id: string }) {
               const passed = lead.stage !== 'LOST' && i < STAGES.indexOf(lead.stage);
               return (
                 <button key={stage} aria-pressed={now} disabled={busy || now} onClick={() => move(stage)}
-                  className={`min-h-9 rounded-xl px-3 text-sm font-semibold transition-colors ${now ? 'bg-sun text-night' : passed ? 'bg-white/28 hover:bg-white/36' : 'bg-white/10 text-white/80 hover:bg-white/20'}`}>{STAGE_LABEL[stage]}</button>
+                  className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${now ? 'bg-sun text-night' : passed ? 'bg-brand-soft text-brand-dark hover:bg-line' : 'bg-paper text-muted hover:bg-line'}`}>{STAGE_LABEL[stage]}</button>
               );
             })}
           </div>
         </div>
-        <Room level={STAGE_LEVEL[lead.stage]} assemble className="mx-auto h-48 w-full max-w-88 max-md:mb-4 md:h-72 lg:h-80" />
+        <div className="relative max-md:order-first max-md:h-44"><StagePhoto stage={lead.stage} className="absolute inset-0 size-full" /></div>
       </header>
       {error && <ErrorNote text={error} retry={load} />}
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_2fr]">

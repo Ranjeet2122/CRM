@@ -7,7 +7,7 @@ function commit() {
   try { return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch { return process.env.AWS_COMMIT_ID ?? 'unknown'; }
 }
 
-/** Loads the two fonts early, so text doesn't shift, and writes version.json so a deploy can be checked. */
+/** Loads the font early, so text doesn't shift, and writes version.json so a deploy can be checked. */
 function release(): Plugin {
   return {
     name: 'release',
@@ -18,7 +18,7 @@ function release(): Plugin {
     transformIndexHtml: {
       order: 'post',
       handler: (_, ctx) => Object.keys(ctx.bundle ?? {})
-        .filter((f) => /(figtree|baloo-2)-latin-wght-normal.*\.woff2$/.test(f))
+        .filter((f) => /figtree-latin-wght-normal.*\.woff2$/.test(f))
         .map((f) => ({ tag: 'link', attrs: { rel: 'preload', href: `./${f}`, as: 'font', type: 'font/woff2', crossorigin: true }, injectTo: 'head' as const })),
     },
   };
