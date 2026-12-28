@@ -35,7 +35,7 @@ export function PipelinePage() {
               onDragOver={(e) => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(null)}
               onDrop={(e) => { e.preventDefault(); setOver(null); const id = e.dataTransfer.getData('text/plain'); if (leads.some((l) => l.id === id && l.stage !== stage)) move(id, stage); }}>
               <header>
-                <StagePhoto stage={stage} className="h-24 w-full" />
+                <StagePhoto stage={stage} className="h-32 w-full object-[50%_25%]" />
                 <div className="px-3 pt-3 pb-1"><h2 className="text-lg leading-tight font-bold">{STAGE_LABEL[stage]}</h2><p className="text-xs text-muted">{col.length}, {formatMoney(col.reduce((s, l) => s + (l.value ?? 0), 0))}</p></div>
               </header>
               <ul className="space-y-2 p-2">
