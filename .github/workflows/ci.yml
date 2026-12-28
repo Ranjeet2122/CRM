@@ -120,3 +120,40 @@ jobs:
         with: { path: dist }
       - id: pages
         uses: actions/deploy-pages@v4
+
+  cloudflare:
+    name: Publish the demo on Cloudflare Pages
+    needs: crm
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      SITE: https://urbanline-crm.pages.dev
+    steps:
+      - name: Check for the Cloudflare token
+        id: token
+        run: |
+          if [ -n "$CLOUDFLARE_API_TOKEN" ]; then echo "found=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::CLOUDFLARE_API_TOKEN is not set yet, so nothing was deployed to Cloudflare. See docs/SETUP.md."; fi
+      - if: steps.token.outputs.found
+        uses: actions/checkout@v4
+      - if: steps.token.outputs.found
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      # The token is only given to the upload step.
+      - if: steps.token.outputs.found
+        env: { CLOUDFLARE_API_TOKEN: '' }
+        run: npm ci && npm run build && npm run check:dist && node scripts/cloudflare-headers.mjs
+      - name: Upload
+        if: steps.token.outputs.found
+        run: npx --yes wrangler@4.177.0 pages deploy dist --project-name urbanline-crm --branch main
+      - name: Check that the live site is this version
+        if: steps.token.outputs.found
+        env: { CLOUDFLARE_API_TOKEN: '' }
+        run: |
+          for i in $(seq 12); do
+            if curl -fsS -m 10 "$SITE/version.json" | grep -q "$GITHUB_SHA"; then echo "Live: $SITE"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::$SITE does not show this version"; exit 1

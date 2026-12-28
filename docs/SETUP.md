@@ -71,6 +71,16 @@ Make a test call to a lead on each phone model before giving it to the whole tea
 
 The app can't be published on Google Play as it is, because Play limits apps that read call history. Share the APK directly or through a company device manager.
 
+## Optional: publish the demo on Cloudflare
+
+GitHub Actions can put the demo at https://urbanline-crm.pages.dev each time `main` changes and the tests pass. It has made-up data and needs no AWS account.
+
+1. In Cloudflare, create an API token with the permissions **Account / Cloudflare Pages / Edit** and **Account / Account Settings / Read**.
+2. In GitHub, open **Settings > Secrets and variables > Actions > New repository secret**. Name it `CLOUDFLARE_API_TOKEN` and paste the token.
+3. Open **Actions > CI/CD > Run workflow** and choose `main`.
+
+Until the secret is set, this step is skipped.
+
 ## Before the team uses it
 
 - Give each executive the same information in writing that the app shows, and keep their agreement. India's data protection law requires clear notice.
